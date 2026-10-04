@@ -47,8 +47,8 @@ extern int shlvl;
 #ifdef __GLIBC__
 /* glibc sucks */
 extern int *dash_errno;
-#undef errno
-#define errno (*dash_errno)
+#    undef errno
+#    define errno (*dash_errno)
 #endif
 
 void readcmdfile(char *);

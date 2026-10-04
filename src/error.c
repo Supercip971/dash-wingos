@@ -37,23 +37,21 @@
  */
 
 #include <signal.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include <stdio.h>
-#include <string.h>
 
+#include "error.h"
+#include "eval.h"
 #include "jobs.h"
-#include "shell.h"
 #include "main.h"
 #include "options.h"
 #include "output.h"
-#include "error.h"
-#include "show.h"
-#include "eval.h"
 #include "parser.h"
+#include "shell.h"
+#include "show.h"
 #include "system.h"
-
 
 /*
  * Code to handle exceptions in C.
@@ -65,7 +63,6 @@ int suppressint;
 volatile sig_atomic_t intpending;
 int errlinno;
 
-
 static void exverror(int, const char *, va_list)
     __attribute__((__noreturn__));
 
@@ -75,23 +72,21 @@ static void exverror(int, const char *, va_list)
  * stored in the global variable "exception".
  */
 
-void
-exraise(int e)
+void exraise(int e)
 {
 #ifdef DEBUG
-	if (handler == NULL)
-		abort();
+    if (handler == NULL)
+        abort();
 #endif
 
-	if (vforked)
-		_exit(exitstatus);
+    if (vforked)
+        _exit(exitstatus);
 
-	INTOFF;
+    INTOFF;
 
-	exception = e;
-	longjmp(handler->loc, 1);
+    exception = e;
+    longjmp(handler->loc, 1);
 }
-
 
 /*
  * Called from trap.c when a SIGINT is received.  (If the user specifies
@@ -101,39 +96,40 @@ exraise(int e)
  * defensive programming.)
  */
 
-void
-onint(void) {
+void onint(void)
+{
 
-	intpending = 0;
-	sigclearmask();
-	if (!(rootshell && iflag)) {
-		signal(SIGINT, SIG_DFL);
-		raise(SIGINT);
-	}
-	exitstatus = SIGINT + 128;
-	exraise(EXINT);
-	/* NOTREACHED */
+    intpending = 0;
+    sigclearmask();
+    if (!(rootshell && iflag))
+    {
+        signal(SIGINT, SIG_DFL);
+        raise(SIGINT);
+    }
+    exitstatus = SIGINT + 128;
+    exraise(EXINT);
+    /* NOTREACHED */
 }
 
 static void
 exvwarning2(const char *msg, va_list ap)
 {
-	struct output *errs;
-	const char *name;
-	const char *fmt;
+    struct output *errs;
+    const char *name;
+    const char *fmt;
 
-	errs = out2;
-	name = arg0 ? arg0 : "sh";
-	if (!commandname)
-		fmt = "%s: %d: ";
-	else
-		fmt = "%s: %d: %s: ";
-	outfmt(errs, fmt, name, errlinno, commandname);
-	doformat(errs, msg, ap);
+    errs = out2;
+    name = arg0 ? arg0 : "sh";
+    if (!commandname)
+        fmt = "%s: %d: ";
+    else
+        fmt = "%s: %d: %s: ";
+    outfmt(errs, fmt, name, errlinno, commandname);
+    doformat(errs, msg, ap);
 #if FLUSHERR
-	outc('\n', errs);
+    outc('\n', errs);
 #else
-	outcslow('\n', errs);
+    outcslow('\n', errs);
 #endif
 }
 
@@ -148,64 +144,60 @@ static void
 exverror(int cond, const char *msg, va_list ap)
 {
 #ifdef DEBUG
-	if (msg) {
-		va_list aq;
-		TRACE(("exverror(%d, \"", cond));
-		va_copy(aq, ap);
-		TRACEV((msg, aq));
-		va_end(aq);
-		TRACE(("\") pid=%d\n", getpid()));
-	} else
-		TRACE(("exverror(%d, NULL) pid=%d\n", cond, getpid()));
-	if (msg)
+    if (msg)
+    {
+        va_list aq;
+        TRACE(("exverror(%d, \"", cond));
+        va_copy(aq, ap);
+        TRACEV((msg, aq));
+        va_end(aq);
+        TRACE(("\") pid=%d\n", getpid()));
+    }
+    else
+        TRACE(("exverror(%d, NULL) pid=%d\n", cond, getpid()));
+    if (msg)
 #endif
-		exvwarning(-1, msg, ap);
+        exvwarning(-1, msg, ap);
 
-	flushall();
-	exraise(cond);
-	/* NOTREACHED */
+    flushall();
+    exraise(cond);
+    /* NOTREACHED */
 }
 
-
-void
-sh_error(const char *msg, ...)
+void sh_error(const char *msg, ...)
 {
-	va_list ap;
+    va_list ap;
 
-	exitstatus = 2;
+    exitstatus = 2;
 
-	va_start(ap, msg);
-	exverror(EXERROR, msg, ap);
-	/* NOTREACHED */
-	va_end(ap);
+    va_start(ap, msg);
+    exverror(EXERROR, msg, ap);
+    /* NOTREACHED */
+    va_end(ap);
 }
 
-
-void
-exerror(int cond, const char *msg, ...)
+void exerror(int cond, const char *msg, ...)
 {
-	va_list ap;
+    va_list ap;
 
-	va_start(ap, msg);
-	exverror(cond, msg, ap);
-	/* NOTREACHED */
-	va_end(ap);
+    va_start(ap, msg);
+    exverror(cond, msg, ap);
+    /* NOTREACHED */
+    va_end(ap);
 }
 
 /*
  * error/warning routines for external builtins
  */
 
-void
-sh_warnx(const char *fmt, ...)
+void sh_warnx(const char *fmt, ...)
 {
-	va_list ap;
+    va_list ap;
 
-	va_start(ap, fmt);
-	exvwarning(-1, fmt, ap);
-	va_end(ap);
+    va_start(ap, fmt);
+    exvwarning(-1, fmt, ap);
+    va_end(ap);
 }
-
 
 /*
  * Return a string describing an error.  The returned string may be a
@@ -216,23 +208,23 @@ sh_warnx(const char *fmt, ...)
 const char *
 errmsg(int e, int action)
 {
-	if (e != ENOENT && e != ENOTDIR)
-		return strerror(e);
+    if (e != ENOENT && e != ENOTDIR)
+        return strerror(e);
 
-	if (action & E_OPEN)
-		return "No such file";
-	else if (action & E_CREAT)
-		return "Directory nonexistent";
-	else
-		return "not found";
+    if (action & E_OPEN)
+        return "No such file";
+    else if (action & E_CREAT)
+        return "Directory nonexistent";
+    else
+        return "not found";
 }
 
-
 #ifdef REALLY_SMALL
-void
-__inton() {
-	if (--suppressint == 0 && intpending) {
-		onint();
-	}
+void __inton()
+{
+    if (--suppressint == 0 && intpending)
+    {
+        onint();
+    }
 }
 #endif

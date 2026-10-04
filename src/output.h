@@ -36,91 +36,94 @@
 
 #ifndef OUTPUT_INCL
 
-#include <stdarg.h>
-#ifdef USE_GLIBC_STDIO
-#include <stdio.h>
-#endif
-#include <sys/types.h>
+#    include <stdarg.h>
+#    ifdef USE_GLIBC_STDIO
+#        include <stdio.h>
+#    endif
+#    include <sys/types.h>
 
-struct output {
-#ifdef USE_GLIBC_STDIO
-	FILE *stream;
-#endif
-	char *nextc;
-	char *end;
-	char *buf;
-	size_t bufsize;
-	int fd;
-	int flags;
+struct output
+{
+#    ifdef USE_GLIBC_STDIO
+    FILE *stream;
+#    endif
+    char *nextc;
+    char *end;
+    char *buf;
+    size_t bufsize;
+    int fd;
+    int flags;
 };
 
 extern struct output output;
 extern struct output errout;
 extern struct output preverrout;
-#ifdef notyet
+#    ifdef notyet
 extern struct output memout;
-#endif
+#    endif
 extern struct output *out1;
 extern struct output *out2;
 
 void outmem(const char *, size_t, struct output *);
 void outstr(const char *, struct output *);
-#ifndef USE_GLIBC_STDIO
+#    ifndef USE_GLIBC_STDIO
 void outcslow(int, struct output *);
-#endif
+#    endif
 void flushall(void);
 void flushout(struct output *);
 void outfmt(struct output *, const char *, ...)
-    __attribute__((__format__(__printf__,2,3)));
+    __attribute__((__format__(__printf__, 2, 3)));
 void out1fmt(const char *, ...)
-    __attribute__((__format__(__printf__,1,2)));
+    __attribute__((__format__(__printf__, 1, 2)));
 int fmtstr(char *, size_t, const char *, ...)
-    __attribute__((__format__(__printf__,3,4)));
+    __attribute__((__format__(__printf__, 3, 4)));
 int xasprintf(char **, const char *, ...);
-#ifndef USE_GLIBC_STDIO
+#    ifndef USE_GLIBC_STDIO
 void doformat(struct output *, const char *, va_list);
-#endif
+#    endif
 int xwrite(int, const void *, size_t);
-#ifdef notyet
-#ifdef USE_GLIBC_STDIO
+#    ifdef notyet
+#        ifdef USE_GLIBC_STDIO
 void initstreams(void);
 void openmemout(void);
 int __closememout(void);
-#endif
-#endif
+#        endif
+#    endif
 
 static inline void
 freestdout()
 {
-	output.nextc = output.buf;
-	output.flags = 0;
+    output.nextc = output.buf;
+    output.flags = 0;
 }
 
-#define OUTPUT_ERR 01		/* error occurred on output */
+#    define OUTPUT_ERR 01 /* error occurred on output */
 
-#ifdef USE_GLIBC_STDIO
+#    ifdef USE_GLIBC_STDIO
 static inline void outc(int ch, struct output *file)
 {
-	putc(ch, file->stream);
+    putc(ch, file->stream);
 }
-#define doformat(d, f, a)	vfprintf((d)->stream, (f), (a))
-#else
+
+#        define doformat(d, f, a) vfprintf((d)->stream, (f), (a))
+#    else
 static inline void outc(int ch, struct output *file)
 {
-	if (file->nextc == file->end)
-		outcslow(ch, file);
-	else {
-		*file->nextc = ch;
-		file->nextc++;
-	}
+    if (file->nextc == file->end)
+        outcslow(ch, file);
+    else
+    {
+        *file->nextc = ch;
+        file->nextc++;
+    }
 }
-#endif
-#define out1c(c)	outc((c), out1)
-#define out2c(c)	outcslow((c), out2)
-#define out1mem(s, l)	outmem((s), (l), out1)
-#define out1str(s)	outstr((s), out1)
-#define out2str(s)	outstr((s), out2)
-#define outerr(f)	(f)->flags
+#    endif
+#    define out1c(c) outc((c), out1)
+#    define out2c(c) outcslow((c), out2)
+#    define out1mem(s, l) outmem((s), (l), out1)
+#    define out1str(s) outstr((s), out1)
+#    define out2str(s) outstr((s), out2)
+#    define outerr(f) (f)->flags
 
-#define OUTPUT_INCL
+#    define OUTPUT_INCL
 #endif

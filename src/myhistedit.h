@@ -36,18 +36,19 @@ typedef void History;
 typedef void EditLine;
 typedef int HistEvent;
 
-enum {
-	H_APPEND,
-	H_ENTER,
+enum
+{
+    H_APPEND,
+    H_ENTER,
 };
 
-#define hist NULL
+#    define hist NULL
 
 static inline void history(History *h, HistEvent *he, int action, char *p)
 {
 }
 #else
-#include <histedit.h>
+#    include <histedit.h>
 
 extern History *hist;
 #endif
@@ -61,4 +62,3 @@ void setterm(const char *);
 int histcmd(int, char **);
 int not_fcnumber(char *);
 int str_to_event(const char *, int);
-

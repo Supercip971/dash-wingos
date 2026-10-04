@@ -38,9 +38,9 @@
 #include <stdbool.h>
 
 #ifdef SMALL
-#define IS_DEFINED_SMALL 1
+#    define IS_DEFINED_SMALL 1
 #else
-#define IS_DEFINED_SMALL 0
+#    define IS_DEFINED_SMALL 0
 #endif
 
 #define PUNGETC_MAX (MB_LEN_MAX > 16 ? MB_LEN_MAX : 16)
@@ -48,25 +48,27 @@
 /* PEOF (the end of file marker) is defined in syntax.h */
 #define PEOA ((PEOF) - 1)
 
-enum {
-	INPUT_PUSH_FILE = 1,
-	INPUT_NOFILE_OK = 2,
+enum
+{
+    INPUT_PUSH_FILE = 1,
+    INPUT_NOFILE_OK = 2,
 };
 
 struct alias;
 
-struct strpush {
-	struct strpush *prev;	/* preceding string on stack */
-	char *prevstring;
-	int prevnleft;
-	struct alias *ap;	/* if push was associated with an alias */
-	char *string;		/* remember the string since it may change */
+struct strpush
+{
+    struct strpush *prev; /* preceding string on stack */
+    char *prevstring;
+    int prevnleft;
+    struct alias *ap; /* if push was associated with an alias */
+    char *string;     /* remember the string since it may change */
 
-	/* Delay freeing so we can stop nested aliases. */
-	struct strpush *spfree;
+    /* Delay freeing so we can stop nested aliases. */
+    struct strpush *spfree;
 
-	/* Number of outstanding calls to pungetc. */
-	int unget;
+    /* Number of outstanding calls to pungetc. */
+    int unget;
 };
 
 /*
@@ -74,26 +76,27 @@ struct strpush {
  * contains information about the current file being read.
  */
 
-struct parsefile {
-	struct parsefile *prev;	/* preceding file on stack */
-	int linno;		/* current line */
-	int fd;			/* file descriptor (or -1 if string) */
-	int nleft;		/* number of chars left in this line */
-	int eof;		/* do not read again once we hit EOF */
-	char *nextc;		/* next char in buffer */
-	char *buf;		/* input buffer */
-	struct strpush *strpush; /* for pushing strings at this level */
-	struct strpush basestrpush; /* so pushing one is fast */
+struct parsefile
+{
+    struct parsefile *prev;     /* preceding file on stack */
+    int linno;                  /* current line */
+    int fd;                     /* file descriptor (or -1 if string) */
+    int nleft;                  /* number of chars left in this line */
+    int eof;                    /* do not read again once we hit EOF */
+    char *nextc;                /* next char in buffer */
+    char *buf;                  /* input buffer */
+    struct strpush *strpush;    /* for pushing strings at this level */
+    struct strpush basestrpush; /* so pushing one is fast */
 
-	/* Delay freeing so we can stop nested aliases. */
-	struct strpush *spfree;
+    /* Delay freeing so we can stop nested aliases. */
+    struct strpush *spfree;
 
 #ifndef SMALL
-	int lleft;		/* number of chars left in this buffer */
+    int lleft; /* number of chars left in this buffer */
 #endif
 
-	/* Number of outstanding calls to pungetc. */
-	int unget;
+    /* Number of outstanding calls to pungetc. */
+    int unget;
 };
 
 extern struct parsefile *parsefile;
@@ -123,15 +126,15 @@ void reset_input(void);
 static inline int input_get_lleft(struct parsefile *pf)
 {
 #ifdef SMALL
-	return 0;
+    return 0;
 #else
-	return pf->lleft;
+    return pf->lleft;
 #endif
 }
 
 static inline void input_set_lleft(struct parsefile *pf, int len)
 {
 #ifndef SMALL
-	pf->lleft = len;
+    pf->lleft = len;
 #endif
 }

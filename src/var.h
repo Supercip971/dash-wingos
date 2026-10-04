@@ -41,45 +41,44 @@
  */
 
 /* flags */
-#define VEXPORT		0x01	/* variable is exported */
-#define VREADONLY	0x02	/* variable cannot be modified */
-#define VSTRFIXED	0x04	/* variable struct is statically allocated */
-#define VTEXTFIXED	0x08	/* text is statically allocated */
-#define VSTACK		0x10	/* text is allocated on the stack */
-#define VUNSET		0x20	/* the variable is not set */
-#define VNOFUNC		0x40	/* don't call the callback function */
+#define VEXPORT 0x01    /* variable is exported */
+#define VREADONLY 0x02  /* variable cannot be modified */
+#define VSTRFIXED 0x04  /* variable struct is statically allocated */
+#define VTEXTFIXED 0x08 /* text is statically allocated */
+#define VSTACK 0x10     /* text is allocated on the stack */
+#define VUNSET 0x20     /* the variable is not set */
+#define VNOFUNC 0x40    /* don't call the callback function */
 /* #define VNOSET	0x80	   do not set variable - just readonly test */
-#define VNOSAVE		0x100	/* when text is on the heap before setvareq */
+#define VNOSAVE 0x100 /* when text is on the heap before setvareq */
 
-
-struct var {
-	struct var *next;		/* next entry in hash list */
-	int flags;			/* flags are defined above */
-	const char *text;		/* name=value */
-	void (*func)(const char *);
-					/* function to be called when  */
-					/* the variable gets set/unset */
+struct var
+{
+    struct var *next; /* next entry in hash list */
+    int flags;        /* flags are defined above */
+    const char *text; /* name=value */
+    void (*func)(const char *);
+    /* function to be called when  */
+    /* the variable gets set/unset */
 };
 
-
-struct localvar {
-	struct localvar *next;		/* next local variable in list */
-	struct var *vp;			/* the variable that was made local */
-	int flags;			/* saved flags */
-	const char *text;		/* saved text */
+struct localvar
+{
+    struct localvar *next; /* next local variable in list */
+    struct var *vp;        /* the variable that was made local */
+    int flags;             /* saved flags */
+    const char *text;      /* saved text */
 };
 
 struct localvar_list;
-
 
 extern struct localvar *localvars;
 extern struct var varinit[];
 
 #if ATTY
-#define vatty varinit[0]
-#define vifs varinit[1]
+#    define vatty varinit[0]
+#    define vifs varinit[1]
 #else
-#define vifs varinit[0]
+#    define vifs varinit[0]
 #endif
 #define vmail (&vifs)[1]
 #define vmpath (&vmail)[1]
@@ -89,15 +88,15 @@ extern struct var varinit[];
 #define vps4 (&vps2)[1]
 #define voptind (&vps4)[1]
 #ifdef WITH_LINENO
-#define vlineno (&voptind)[1]
+#    define vlineno (&voptind)[1]
 #endif
 #ifndef SMALL
-#ifdef WITH_LINENO
-#define vterm (&vlineno)[1]
-#else
-#define vterm (&voptind)[1]
-#endif
-#define vhistsize (&vterm)[1]
+#    ifdef WITH_LINENO
+#        define vterm (&vlineno)[1]
+#    else
+#        define vterm (&voptind)[1]
+#    endif
+#    define vhistsize (&vterm)[1]
 #endif
 
 extern char defifsvar[];
@@ -114,25 +113,25 @@ extern char linenovar[];
  * for unset variables.
  */
 
-#define ifsval()	(vifs.text + 4)
-#define ifsset()	((vifs.flags & VUNSET) == 0)
-#define mailval()	(vmail.text + 5)
-#define mpathval()	(vmpath.text + 9)
-#define pathval()	(vpath.text + 5)
-#define ps1val()	(vps1.text + 4)
-#define ps2val()	(vps2.text + 4)
-#define ps4val()	(vps4.text + 4)
-#define optindval()	(voptind.text + 7)
-#define linenoval()	(vlineno.text + 7)
+#define ifsval() (vifs.text + 4)
+#define ifsset() ((vifs.flags & VUNSET) == 0)
+#define mailval() (vmail.text + 5)
+#define mpathval() (vmpath.text + 9)
+#define pathval() (vpath.text + 5)
+#define ps1val() (vps1.text + 4)
+#define ps2val() (vps2.text + 4)
+#define ps4val() (vps4.text + 4)
+#define optindval() (voptind.text + 7)
+#define linenoval() (vlineno.text + 7)
 #ifndef SMALL
-#define histsizeval()	(vhistsize.text + 9)
-#define termval()	(vterm.text + 5)
+#    define histsizeval() (vhistsize.text + 9)
+#    define termval() (vterm.text + 5)
 #endif
 
 #if ATTY
-#define attyset()	((vatty.flags & VUNSET) == 0)
+#    define attyset() ((vatty.flags & VUNSET) == 0)
 #endif
-#define mpathset()	((vmpath.flags & VUNSET) == 0)
+#define mpathset() ((vmpath.flags & VUNSET) == 0)
 
 void initvar(void);
 struct var *setvar(const char *name, const char *val, int flags);
@@ -155,21 +154,22 @@ int varcmp(const char *, const char *);
 
 static inline unsigned int hashval(const char *p)
 {
-	unsigned int hashval;
+    unsigned int hashval;
 
-	hashval = ((unsigned char) *p) << 4;
-	while (*p) {
-		hashval += (unsigned char) *p++;
-		if (*p == '=')
-			break;
-	}
+    hashval = ((unsigned char)*p) << 4;
+    while (*p)
+    {
+        hashval += (unsigned char)*p++;
+        if (*p == '=')
+            break;
+    }
 
-	return hashval;
+    return hashval;
 }
 
-
-static inline int varequal(const char *a, const char *b) {
-	return !varcmp(a, b);
+static inline int varequal(const char *a, const char *b)
+{
+    return !varcmp(a, b);
 }
 
 /*
@@ -178,7 +178,5 @@ static inline int varequal(const char *a, const char *b) {
 
 static inline char *bltinlookup(const char *name)
 {
-	return lookupvar(name);
+    return lookupvar(name);
 }
-
-

@@ -32,15 +32,15 @@
  * SUCH DAMAGE.
  */
 
+#include <fcntl.h>
+#include <signal.h>
+#include <stdlib.h>
+#include <string.h>
 #include <sys/mman.h>
+#include <sys/param.h> /* PIPE_BUF */
 #include <sys/stat.h>
 #include <sys/types.h>
-#include <sys/param.h>	/* PIPE_BUF */
-#include <signal.h>
-#include <string.h>
-#include <fcntl.h>
 #include <unistd.h>
-#include <stdlib.h>
 
 /*
  * Code for dealing with input/output redirection.
@@ -60,23 +60,22 @@
 #include "system.h"
 #include "trap.h"
 
-
-#define EMPTY -2		/* marks an unused slot in redirtab */
-#define CLOSED -1		/* fd opened for redir needs to be closed */
+#define EMPTY -2  /* marks an unused slot in redirtab */
+#define CLOSED -1 /* fd opened for redir needs to be closed */
 
 #ifndef PIPE_BUF
-# define PIPESIZE 4096		/* amount of buffering in a pipe */
+#    define PIPESIZE 4096 /* amount of buffering in a pipe */
 #else
-# define PIPESIZE PIPE_BUF
+#    define PIPESIZE PIPE_BUF
 #endif
 
-
 MKINIT
-struct redirtab {
-	struct redirtab *next;
-	int renamed[10];
-};
 
+struct redirtab
+{
+    struct redirtab *next;
+    int renamed[10];
+};
 
 MKINIT struct redirtab *redirlist;
 
@@ -91,20 +90,18 @@ STATIC void dupredirect(union node *, int);
 #endif
 STATIC int openhere(union node *);
 
-
 static unsigned update_closed_redirs(int fd, int nfd)
 {
-	unsigned val = closed_redirs;
-	unsigned bit = 1 << fd;
+    unsigned val = closed_redirs;
+    unsigned bit = 1 << fd;
 
-	if (nfd >= 0)
-		closed_redirs &= ~bit;
-	else
-		closed_redirs |= bit;
+    if (nfd >= 0)
+        closed_redirs &= ~bit;
+    else
+        closed_redirs |= bit;
 
-	return val & bit;
+    return val & bit;
 }
-
 
 /*
  * Process a list of redirection commands.  If the REDIR_PUSH flag is set,
@@ -114,191 +111,200 @@ static unsigned update_closed_redirs(int fd, int nfd)
  * stdout, is saved in memory.
  */
 
-void
-redirect(union node *redir, int flags)
+void redirect(union node *redir, int flags)
 {
-	union node *n;
-	struct redirtab *sv;
-	int i;
-	int fd;
-	int newfd;
-	int *p;
+    union node *n;
+    struct redirtab *sv;
+    int i;
+    int fd;
+    int newfd;
+    int *p;
 #if notyet
-	char memory[10];	/* file descriptors to write to memory */
+    char memory[10]; /* file descriptors to write to memory */
 
-	for (i = 10 ; --i >= 0 ; )
-		memory[i] = 0;
-	memory[1] = flags & REDIR_BACKQ;
+    for (i = 10; --i >= 0;)
+        memory[i] = 0;
+    memory[1] = flags & REDIR_BACKQ;
 #endif
-	if (!redir)
-		return;
-	sv = NULL;
-	INTOFF;
-	if (likely(flags & REDIR_PUSH))
-		sv = redirlist;
-	n = redir;
-	do {
-		newfd = openredirect(n);
-		if (newfd < -1)
-			continue;
+    if (!redir)
+        return;
+    sv = NULL;
+    INTOFF;
+    if (likely(flags & REDIR_PUSH))
+        sv = redirlist;
+    n = redir;
+    do
+    {
+        newfd = openredirect(n);
+        if (newfd < -1)
+            continue;
 
-		fd = n->nfile.fd;
-		if (fd == 0)
-			reset_input();
+        fd = n->nfile.fd;
+        if (fd == 0)
+            reset_input();
 
-		if (sv) {
-			int closed;
+        if (sv)
+        {
+            int closed;
 
-			p = &sv->renamed[fd];
-			i = *p;
+            p = &sv->renamed[fd];
+            i = *p;
 
-			closed = update_closed_redirs(fd, newfd);
+            closed = update_closed_redirs(fd, newfd);
 
-			if (likely(i == EMPTY)) {
-				i = CLOSED;
-				if (fd != newfd && !closed) {
-					i = savefd(fd, fd);
-					fd = -1;
-				}
-			}
+            if (likely(i == EMPTY))
+            {
+                i = CLOSED;
+                if (fd != newfd && !closed)
+                {
+                    i = savefd(fd, fd);
+                    fd = -1;
+                }
+            }
 
-			*p = i;
-		}
+            *p = i;
+        }
 
-		if (fd == newfd)
-			continue;
+        if (fd == newfd)
+            continue;
 
 #ifdef notyet
-		dupredirect(n, newfd, memory);
+        dupredirect(n, newfd, memory);
 #else
-		dupredirect(n, newfd);
+        dupredirect(n, newfd);
 #endif
-	} while ((n = n->nfile.next));
-	INTON;
+    } while ((n = n->nfile.next));
+    INTON;
 #ifdef notyet
-	if (memory[1])
-		out1 = &memout;
-	if (memory[2])
-		out2 = &memout;
+    if (memory[1])
+        out1 = &memout;
+    if (memory[2])
+        out2 = &memout;
 #endif
-	if (flags & REDIR_SAVEFD2 && sv->renamed[2] >= 0)
-		preverrout.fd = sv->renamed[2];
+    if (flags & REDIR_SAVEFD2 && sv->renamed[2] >= 0)
+        preverrout.fd = sv->renamed[2];
 }
-
 
 static int sh_open_fail(const char *, int, int) __attribute__((__noreturn__));
+
 static int sh_open_fail(const char *pathname, int flags, int e)
 {
-	const char *word;
-	int action;
+    const char *word;
+    int action;
 
-	word = "open";
-	action = E_OPEN;
-	if (flags & O_CREAT) {
-		word = "create";
-		action = E_CREAT;
-	}
+    word = "open";
+    action = E_OPEN;
+    if (flags & O_CREAT)
+    {
+        word = "create";
+        action = E_CREAT;
+    }
 
-	sh_error("cannot %s %s: %s", word, pathname, errmsg(e, action));
+    sh_error("cannot %s %s: %s", word, pathname, errmsg(e, action));
 }
-
 
 int sh_open(const char *pathname, int flags, int mayfail)
 {
-	int fd;
-	int e;
+    int fd;
+    int e;
 
-	do {
-		fd = open64(pathname, flags, 0666);
-		e = errno;
-	} while (fd < 0 && e == EINTR && !pending_sig);
+    do
+    {
+        fd = open64(pathname, flags, 0666);
+        e = errno;
+    } while (fd < 0 && e == EINTR && !pending_sig);
 
-	if (mayfail || fd >= 0)
-		return fd;
+    if (mayfail || fd >= 0)
+        return fd;
 
-	sh_open_fail(pathname, flags, e);
+    sh_open_fail(pathname, flags, e);
 }
-
 
 STATIC int
 openredirect(union node *redir)
 {
-	struct stat64 sb;
-	char *fname;
-	int flags;
-	int f;
+    struct stat64 sb;
+    char *fname;
+    int flags;
+    int f;
 
-	switch (redir->nfile.type) {
-	case NFROM:
-		flags = O_RDONLY;
-do_open:
-		f = sh_open(redir->nfile.expfname, flags, 0);
-		break;
-	case NFROMTO:
-		flags = O_RDWR|O_CREAT;
-		goto do_open;
-	case NTO:
-		/* Take care of noclobber mode. */
-		if (Cflag) {
-			fname = redir->nfile.expfname;
-			if (stat64(fname, &sb) < 0) {
-				flags = O_WRONLY|O_CREAT|O_EXCL;
-				goto do_open;
-			}
+    switch (redir->nfile.type)
+    {
+    case NFROM:
+        flags = O_RDONLY;
+    do_open:
+        f = sh_open(redir->nfile.expfname, flags, 0);
+        break;
+    case NFROMTO:
+        flags = O_RDWR | O_CREAT;
+        goto do_open;
+    case NTO:
+        /* Take care of noclobber mode. */
+        if (Cflag)
+        {
+            fname = redir->nfile.expfname;
+            if (stat64(fname, &sb) < 0)
+            {
+                flags = O_WRONLY | O_CREAT | O_EXCL;
+                goto do_open;
+            }
 
-			if (S_ISREG(sb.st_mode))
-				goto ecreate;
+            if (S_ISREG(sb.st_mode))
+                goto ecreate;
 
-			f = sh_open(fname, O_WRONLY, 0);
-			if (!fstat64(f, &sb) && S_ISREG(sb.st_mode)) {
-				close(f);
-				goto ecreate;
-			}
-			break;
-		}
-		/* FALLTHROUGH */
-	case NCLOBBER:
-		flags = O_WRONLY|O_CREAT|O_TRUNC;
-		goto do_open;
-	case NAPPEND:
-		flags = O_WRONLY|O_CREAT|O_APPEND;
-		goto do_open;
-	case NTOFD:
-	case NFROMFD:
-		f = redir->ndup.dupfd;
-		if (f == redir->nfile.fd)
-			f = -2;
-		break;
-	default:
+            f = sh_open(fname, O_WRONLY, 0);
+            if (!fstat64(f, &sb) && S_ISREG(sb.st_mode))
+            {
+                close(f);
+                goto ecreate;
+            }
+            break;
+        }
+        /* FALLTHROUGH */
+    case NCLOBBER:
+        flags = O_WRONLY | O_CREAT | O_TRUNC;
+        goto do_open;
+    case NAPPEND:
+        flags = O_WRONLY | O_CREAT | O_APPEND;
+        goto do_open;
+    case NTOFD:
+    case NFROMFD:
+        f = redir->ndup.dupfd;
+        if (f == redir->nfile.fd)
+            f = -2;
+        break;
+    default:
 #ifdef DEBUG
-		abort();
+        abort();
 #endif
-		/* Fall through to eliminate warning. */
-	case NHERE:
-	case NXHERE:
-		f = openhere(redir);
-		break;
-	}
+        /* Fall through to eliminate warning. */
+    case NHERE:
+    case NXHERE:
+        f = openhere(redir);
+        break;
+    }
 
-	return f;
+    return f;
 ecreate:
-	sh_open_fail(fname, O_CREAT, EEXIST);
+    sh_open_fail(fname, O_CREAT, EEXIST);
 }
 
 static int sh_dup2(int ofd, int nfd, int cfd)
 {
-	if (nfd < 0) {
-		nfd = dup(ofd);
-		if (nfd >= 0)
-			cfd = -1;
-	} else
-		nfd = dup2(ofd, nfd);
-	if (likely(cfd >= 0))
-		close(cfd);
-	if (nfd < 0)
-		sh_error("%d: %s", ofd, strerror(errno));
+    if (nfd < 0)
+    {
+        nfd = dup(ofd);
+        if (nfd >= 0)
+            cfd = -1;
+    }
+    else
+        nfd = dup2(ofd, nfd);
+    if (likely(cfd >= 0))
+        close(cfd);
+    if (nfd < 0)
+        sh_error("%d: %s", ofd, strerror(errno));
 
-	return nfd;
+    return nfd;
 }
 
 #ifdef notyet
@@ -307,41 +313,46 @@ static void dupredirect(union node *redir, int f, char memory[10])
 static void dupredirect(union node *redir, int f)
 #endif
 {
-	int fd = redir->nfile.fd;
+    int fd = redir->nfile.fd;
 
 #ifdef notyet
-	memory[fd] = 0;
+    memory[fd] = 0;
 #endif
-	if (redir->nfile.type == NTOFD || redir->nfile.type == NFROMFD) {
-		/* if not ">&-" */
-		if (f >= 0) {
+    if (redir->nfile.type == NTOFD || redir->nfile.type == NFROMFD)
+    {
+        /* if not ">&-" */
+        if (f >= 0)
+        {
 #ifdef notyet
-			if (memory[f])
-				memory[fd] = 1;
-			else
+            if (memory[f])
+                memory[fd] = 1;
+            else
 #endif
-				sh_dup2(f, fd, -1);
-			return;
-		}
-		close(fd);
-	} else
-		sh_dup2(f, fd, f);
+                sh_dup2(f, fd, -1);
+            return;
+        }
+        close(fd);
+    }
+    else
+        sh_dup2(f, fd, f);
 }
 
 int sh_pipe(int pip[2], int memfd)
 {
-	if (memfd) {
-		pip[0] = memfd_create("dash", 0);
-		if (pip[0] >= 0) {
-			pip[1] = sh_dup2(pip[0], -1, pip[0]);
-			return 1;
-		}
-	}
+    if (memfd)
+    {
+        pip[0] = memfd_create("dash", 0);
+        if (pip[0] >= 0)
+        {
+            pip[1] = sh_dup2(pip[0], -1, pip[0]);
+            return 1;
+        }
+    }
 
-	if (pipe(pip) < 0)
-		sh_error("Pipe call failed");
+    if (pipe(pip) < 0)
+        sh_error("Pipe call failed");
 
-	return 0;
+    return 0;
 }
 
 /*
@@ -353,83 +364,86 @@ int sh_pipe(int pip[2], int memfd)
 STATIC int
 openhere(union node *redir)
 {
-	size_t len = 0;
-	int pip[2];
-	int memfd;
-	char *p;
+    size_t len = 0;
+    int pip[2];
+    int memfd;
+    char *p;
 
-	p = redir->nhere.doc->narg.text;
-	if (redir->type == NXHERE) {
-		expandarg(redir->nhere.doc, NULL, EXP_QUOTED);
-		p = stackblock();
-	}
+    p = redir->nhere.doc->narg.text;
+    if (redir->type == NXHERE)
+    {
+        expandarg(redir->nhere.doc, NULL, EXP_QUOTED);
+        p = stackblock();
+    }
 
-	len = strlen(p);
-	memfd = sh_pipe(pip, len > PIPESIZE);
+    len = strlen(p);
+    memfd = sh_pipe(pip, len > PIPESIZE);
 
-	if (memfd || len <= PIPESIZE) {
-		xwrite(pip[1], p, len);
-		lseek(pip[1], 0, SEEK_SET);
-		goto out;
-	}
+    if (memfd || len <= PIPESIZE)
+    {
+        xwrite(pip[1], p, len);
+        lseek(pip[1], 0, SEEK_SET);
+        goto out;
+    }
 
-	if (forkshell((struct job *)NULL, (union node *)NULL, FORK_NOJOB) == 0) {
-		close(pip[0]);
-		signal(SIGINT, SIG_IGN);
-		signal(SIGQUIT, SIG_IGN);
-		signal(SIGHUP, SIG_IGN);
+    if (forkshell((struct job *)NULL, (union node *)NULL, FORK_NOJOB) == 0)
+    {
+        close(pip[0]);
+        signal(SIGINT, SIG_IGN);
+        signal(SIGQUIT, SIG_IGN);
+        signal(SIGHUP, SIG_IGN);
 #ifdef SIGTSTP
-		signal(SIGTSTP, SIG_IGN);
+        signal(SIGTSTP, SIG_IGN);
 #endif
-		signal(SIGPIPE, SIG_DFL);
-		xwrite(pip[1], p, len);
-		_exit(0);
-	}
+        signal(SIGPIPE, SIG_DFL);
+        xwrite(pip[1], p, len);
+        _exit(0);
+    }
 out:
-	close(pip[1]);
-	return pip[0];
+    close(pip[1]);
+    return pip[0];
 }
-
-
 
 /*
  * Undo the effects of the last redirection.
  */
 
-void
-popredir(int drop)
+void popredir(int drop)
 {
-	struct redirtab *rp;
-	int i;
+    struct redirtab *rp;
+    int i;
 
-	INTOFF;
-	rp = redirlist;
-	for (i = 0 ; i < 10 ; i++) {
-		int closed;
+    INTOFF;
+    rp = redirlist;
+    for (i = 0; i < 10; i++)
+    {
+        int closed;
 
-		if (rp->renamed[i] == EMPTY)
-			continue;
+        if (rp->renamed[i] == EMPTY)
+            continue;
 
-		closed = drop ? 1 : update_closed_redirs(i, rp->renamed[i]);
+        closed = drop ? 1 : update_closed_redirs(i, rp->renamed[i]);
 
-		switch (rp->renamed[i]) {
-		case CLOSED:
-			if (!closed)
-				close(i);
-			break;
-		default:
-			if (!drop) {
-				if (i == 0)
-					reset_input();
-				dup2(rp->renamed[i], i);
-			}
-			close(rp->renamed[i]);
-			break;
-		}
-	}
-	redirlist = rp->next;
-	ckfree(rp);
-	INTON;
+        switch (rp->renamed[i])
+        {
+        case CLOSED:
+            if (!closed)
+                close(i);
+            break;
+        default:
+            if (!drop)
+            {
+                if (i == 0)
+                    reset_input();
+                dup2(rp->renamed[i], i);
+            }
+            close(rp->renamed[i]);
+            break;
+        }
+    }
+    redirlist = rp->next;
+    ckfree(rp);
+    INTON;
 }
 
 /*
@@ -440,93 +454,90 @@ popredir(int drop)
 
 INCLUDE "redir.h"
 
-EXITRESET {
-	/*
-	 * Discard all saved file descriptors.
-	 */
-	unwindredir(0);
+    EXITRESET
+{
+    /*
+     * Discard all saved file descriptors.
+     */
+    unwindredir(0);
 }
 
-FORKRESET {
-	redirlist = NULL;
+FORKRESET
+{
+    redirlist = NULL;
 }
 
 #endif
-
-
 
 /*
  * Move a file descriptor to > 10.  Invokes sh_error on error unless
  * the original file dscriptor is not open.
  */
 
-int
-savefd(int from, int ofd)
+int savefd(int from, int ofd)
 {
-	int newfd;
-	int err;
+    int newfd;
+    int err;
 
 #if HAVE_F_DUPFD_CLOEXEC
-	newfd = fcntl(from, F_DUPFD_CLOEXEC, 10);
+    newfd = fcntl(from, F_DUPFD_CLOEXEC, 10);
 #else
-	newfd = fcntl(from, F_DUPFD, 10);
+    newfd = fcntl(from, F_DUPFD, 10);
 #endif
 
-	err = newfd < 0 ? errno : 0;
-	if (err != EBADF) {
-		close(ofd);
-		if (err)
-			sh_error("%d: %s", from, strerror(err));
-		else if(!HAVE_F_DUPFD_CLOEXEC)
-			fcntl(newfd, F_SETFD, FD_CLOEXEC);
-	}
+    err = newfd < 0 ? errno : 0;
+    if (err != EBADF)
+    {
+        close(ofd);
+        if (err)
+            sh_error("%d: %s", from, strerror(err));
+        else if (!HAVE_F_DUPFD_CLOEXEC)
+            fcntl(newfd, F_SETFD, FD_CLOEXEC);
+    }
 
-	return newfd;
+    return newfd;
 }
 
-
-int
-redirectsafe(union node *redir, int flags)
+int redirectsafe(union node *redir, int flags)
 {
-	int err;
-	volatile int saveint;
-	struct jmploc *volatile savehandler = handler;
-	struct jmploc jmploc;
+    int err;
+    volatile int saveint;
+    struct jmploc *volatile savehandler = handler;
+    struct jmploc jmploc;
 
-	SAVEINT(saveint);
-	if (!(err = setjmp(jmploc.loc) * 2)) {
-		handler = &jmploc;
-		redirect(redir, flags);
-	}
-	restore_handler_expandarg(savehandler, err);
-	RESTOREINT(saveint);
-	return err;
+    SAVEINT(saveint);
+    if (!(err = setjmp(jmploc.loc) * 2))
+    {
+        handler = &jmploc;
+        redirect(redir, flags);
+    }
+    restore_handler_expandarg(savehandler, err);
+    RESTOREINT(saveint);
+    return err;
 }
-
 
 void unwindredir(struct redirtab *stop)
 {
-	while (redirlist != stop)
-		popredir(0);
+    while (redirlist != stop)
+        popredir(0);
 }
-
 
 struct redirtab *pushredir(union node *redir)
 {
-	struct redirtab *sv;
-	struct redirtab *q;
-	int i;
+    struct redirtab *sv;
+    struct redirtab *q;
+    int i;
 
-	q = redirlist;
-	if (!redir)
-		goto out;
+    q = redirlist;
+    if (!redir)
+        goto out;
 
-	sv = ckmalloc(sizeof (struct redirtab));
-	sv->next = q;
-	redirlist = sv;
-	for (i = 0; i < 10; i++)
-		sv->renamed[i] = EMPTY;
+    sv = ckmalloc(sizeof(struct redirtab));
+    sv->next = q;
+    redirlist = sv;
+    for (i = 0; i < 10; i++)
+        sv->renamed[i] = EMPTY;
 
 out:
-	return q;
+    return q;
 }

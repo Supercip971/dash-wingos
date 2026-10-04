@@ -35,32 +35,33 @@
  */
 
 /* values of cmdtype */
-#define CMDUNKNOWN	-1	/* no entry in table for command */
-#define CMDNORMAL	0	/* command is an executable program */
-#define CMDFUNCTION	1	/* command is a shell function */
-#define CMDBUILTIN	2	/* command is a shell builtin */
+#define CMDUNKNOWN -1 /* no entry in table for command */
+#define CMDNORMAL 0   /* command is an executable program */
+#define CMDFUNCTION 1 /* command is a shell function */
+#define CMDBUILTIN 2  /* command is a shell builtin */
 
+struct cmdentry
+{
+    int cmdtype;
 
-struct cmdentry {
-	int cmdtype;
-	union param {
-		int index;
-		const struct builtincmd *cmd;
-		struct funcnode *func;
-	} u;
+    union param
+    {
+        int index;
+        const struct builtincmd *cmd;
+        struct funcnode *func;
+    } u;
 };
 
-
 /* action to find_command() */
-#define DO_ERR		0x01	/* prints errors */
-#define DO_ABS		0x02	/* checks absolute paths */
-#define DO_NOFUNC	0x04	/* don't return shell functions, for command */
-#define DO_ALTPATH	0x08	/* using alternate path */
-#define DO_REGBLTIN	0x10	/* regular built-ins and functions only */
+#define DO_ERR 0x01      /* prints errors */
+#define DO_ABS 0x02      /* checks absolute paths */
+#define DO_NOFUNC 0x04   /* don't return shell functions, for command */
+#define DO_ALTPATH 0x08  /* using alternate path */
+#define DO_REGBLTIN 0x10 /* regular built-ins and functions only */
 
 union node;
 
-extern const char *pathopt;	/* set by padvance */
+extern const char *pathopt; /* set by padvance */
 
 struct stat64;
 
@@ -85,5 +86,5 @@ int test_access(const struct stat64 *sp, int stmode);
 
 static inline int padvance(const char **path, const char *name)
 {
-	return padvance_magic(path, name, 1);
+    return padvance_magic(path, name, 1);
 }

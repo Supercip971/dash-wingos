@@ -33,14 +33,15 @@
  */
 
 #include <stdlib.h>
-#include "shell.h"
-#include "input.h"
-#include "output.h"
+
+#include "alias.h"
 #include "error.h"
+#include "input.h"
 #include "memalloc.h"
 #include "mystring.h"
-#include "alias.h"
-#include "options.h"	/* XXX for argptr (should remove?) */
+#include "options.h" /* XXX for argptr (should remove?) */
+#include "output.h"
+#include "shell.h"
 #include "syntax.h"
 #include "var.h"
 
@@ -53,170 +54,191 @@ STATIC struct alias *freealias(struct alias *);
 STATIC struct alias **__lookupalias(const char *);
 
 STATIC
-void
-setalias(const char *name, const char *val)
+void setalias(const char *name, const char *val)
 {
-	struct alias *ap, **app;
-	const char *p = name;
-	size_t namelen;
+    struct alias *ap, **app;
+    const char *p = name;
+    size_t namelen;
 
-	do {
-		if (BASESYNTAX[(signed char)*p] != CWORD)
-			sh_error("Invalid alias name: %s", name);
-	} while (*++p != '=');
+    do
+    {
+        if (BASESYNTAX[(signed char)*p] != CWORD)
+            sh_error("Invalid alias name: %s", name);
+    } while (*++p != '=');
 
-	app = __lookupalias(name);
-	ap = *app;
-	INTOFF;
-	if (ap) {
-		if (!(ap->flag & ALIASINUSE))
-			ckfree(ap->name);
-		ap->flag &= ~ALIASDEAD;
-	} else {
-		/* not found */
-		ap = ckmalloc(sizeof (struct alias));
-		ap->flag = 0;
-		ap->next = 0;
-		*app = ap;
-	}
-	namelen = val - name;
-	ap->name = savestr(name);
-	ap->val = ap->name + namelen;
-	INTON;
+    app = __lookupalias(name);
+    ap = *app;
+    INTOFF;
+    if (ap)
+    {
+        if (!(ap->flag & ALIASINUSE))
+            ckfree(ap->name);
+        ap->flag &= ~ALIASDEAD;
+    }
+    else
+    {
+        /* not found */
+        ap = ckmalloc(sizeof(struct alias));
+        ap->flag = 0;
+        ap->next = 0;
+        *app = ap;
+    }
+    namelen = val - name;
+    ap->name = savestr(name);
+    ap->val = ap->name + namelen;
+    INTON;
 }
 
-int
-unalias(const char *name)
+int unalias(const char *name)
 {
-	struct alias **app;
+    struct alias **app;
 
-	app = __lookupalias(name);
+    app = __lookupalias(name);
 
-	if (*app) {
-		INTOFF;
-		*app = freealias(*app);
-		INTON;
-		return (0);
-	}
+    if (*app)
+    {
+        INTOFF;
+        *app = freealias(*app);
+        INTON;
+        return (0);
+    }
 
-	return (1);
+    return (1);
 }
 
-void
-rmaliases(void)
+void rmaliases(void)
 {
-	struct alias *ap, **app;
-	int i;
+    struct alias *ap, **app;
+    int i;
 
-	INTOFF;
-	for (i = 0; i < ATABSIZE; i++) {
-		app = &atab[i];
-		for (ap = *app; ap; ap = *app) {
-			*app = freealias(*app);
-			if (ap == *app) {
-				app = &ap->next;
-			}
-		}
-	}
-	INTON;
+    INTOFF;
+    for (i = 0; i < ATABSIZE; i++)
+    {
+        app = &atab[i];
+        for (ap = *app; ap; ap = *app)
+        {
+            *app = freealias(*app);
+            if (ap == *app)
+            {
+                app = &ap->next;
+            }
+        }
+    }
+    INTON;
 }
 
 struct alias *
 lookupalias(const char *name, int check)
 {
-	struct alias *ap = *__lookupalias(name);
+    struct alias *ap = *__lookupalias(name);
 
-	if (check && ap && (ap->flag & ALIASINUSE))
-		return (NULL);
-	return (ap);
+    if (check && ap && (ap->flag & ALIASINUSE))
+        return (NULL);
+    return (ap);
 }
 
 /*
  * TODO - sort output
  */
-int
-aliascmd(int argc, char **argv)
+int aliascmd(int argc, char **argv)
 {
-	char *n, *v;
-	int ret = 0;
-	struct alias *ap;
+    char *n, *v;
+    int ret = 0;
+    struct alias *ap;
 
-	if (argc == 1) {
-		int i;
+    if (argc == 1)
+    {
+        int i;
 
-		for (i = 0; i < ATABSIZE; i++)
-			for (ap = atab[i]; ap; ap = ap->next) {
-				printalias(ap);
-			}
-		return (0);
-	}
-	while ((n = *++argv) != NULL) {
-		/* n + 1: funny ksh stuff (from 44lite) */
-		if (!*n || !(v = strchr(n + 1, '='))) {
-			if ((ap = *__lookupalias(n)) == NULL) {
-				outfmt(out2, "%s: %s not found\n", "alias", n);
-				ret = 1;
-			} else
-				printalias(ap);
-		} else {
-			setalias(n, v + 1);
-		}
-	}
+        for (i = 0; i < ATABSIZE; i++)
+            for (ap = atab[i]; ap; ap = ap->next)
+            {
+                printalias(ap);
+            }
+        return (0);
+    }
+    while ((n = *++argv) != NULL)
+    {
+        /* n + 1: funny ksh stuff (from 44lite) */
+        if (!*n || !(v = strchr(n + 1, '=')))
+        {
+            if ((ap = *__lookupalias(n)) == NULL)
+            {
+                outfmt(out2, "%s: %s not found\n", "alias", n);
+                ret = 1;
+            }
+            else
+                printalias(ap);
+        }
+        else
+        {
+            setalias(n, v + 1);
+        }
+    }
 
-	return (ret);
+    return (ret);
 }
 
-int
-unaliascmd(int argc, char **argv)
+int unaliascmd(int argc, char **argv)
 {
-	int i;
+    int i;
 
-	while ((i = nextopt("a")) != '\0') {
-		if (i == 'a') {
-			rmaliases();
-			return (0);
-		}
-	}
-	for (i = 0; *argptr; argptr++) {
-		if (unalias(*argptr)) {
-			outfmt(out2, "%s: %s not found\n", "unalias", *argptr);
-			i = 1;
-		}
-	}
+    while ((i = nextopt("a")) != '\0')
+    {
+        if (i == 'a')
+        {
+            rmaliases();
+            return (0);
+        }
+    }
+    for (i = 0; *argptr; argptr++)
+    {
+        if (unalias(*argptr))
+        {
+            outfmt(out2, "%s: %s not found\n", "unalias", *argptr);
+            i = 1;
+        }
+    }
 
-	return (i);
+    return (i);
 }
 
 STATIC struct alias *
-freealias(struct alias *ap) {
-	struct alias *next;
+freealias(struct alias *ap)
+{
+    struct alias *next;
 
-	if (ap->flag & ALIASINUSE) {
-		ap->flag |= ALIASDEAD;
-		return ap;
-	}
+    if (ap->flag & ALIASINUSE)
+    {
+        ap->flag |= ALIASDEAD;
+        return ap;
+    }
 
-	next = ap->next;
-	ckfree(ap->name);
-	ckfree(ap);
-	return next;
+    next = ap->next;
+    ckfree(ap->name);
+    ckfree(ap);
+    return next;
 }
 
-void __attribute__((noinline)) printalias(const struct alias *ap) {
-	out1fmt(snlfmt, single_quote(ap->name));
+void __attribute__((noinline)) printalias(const struct alias *ap)
+{
+    out1fmt(snlfmt, single_quote(ap->name));
 }
 
 STATIC struct alias **
-__lookupalias(const char *name) {
-	struct alias **app;
+__lookupalias(const char *name)
+{
+    struct alias **app;
 
-	app = &atab[hashval(name) % ATABSIZE];
+    app = &atab[hashval(name) % ATABSIZE];
 
-	for (; *app; app = &(*app)->next) {
-		if (varequal(name, (*app)->name)) {
-			break;
-		}
-	}
+    for (; *app; app = &(*app)->next)
+    {
+        if (varequal(name, (*app)->name))
+        {
+            break;
+        }
+    }
 
-	return app;
+    return app;
 }

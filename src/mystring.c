@@ -46,26 +46,24 @@
 #include <errno.h>
 #include <inttypes.h>
 #include <limits.h>
-#include <inttypes.h>
 #include <stdlib.h>
+
+#include "error.h"
+#include "memalloc.h"
+#include "mystring.h"
+#include "parser.h"
 #include "shell.h"
 #include "syntax.h"
-#include "error.h"
-#include "mystring.h"
-#include "memalloc.h"
-#include "parser.h"
 #include "system.h"
 
-
-char nullstr[1];		/* zero length string */
+char nullstr[1]; /* zero length string */
 const char spcstr[] = " ";
 const char snlfmt[] = "%s\n";
-const char dolatstr[] = { CTLQUOTEMARK, CTLVAR, VSNORMAL | VSBIT, '@', '=',
-			  CTLQUOTEMARK, '\0' };
+const char dolatstr[] = {CTLQUOTEMARK, CTLVAR, VSNORMAL | VSBIT, '@', '=',
+                         CTLQUOTEMARK, '\0'};
 const char cqchars[] = {
-	'\\',
-	CTLESC, CTLMBCHAR, CTLQUOTEMARK, 0
-};
+    '\\',
+    CTLESC, CTLMBCHAR, CTLQUOTEMARK, 0};
 const char illnum[] = "Illegal number: %s";
 const char homestr[] = "HOME";
 const char dotdir[] = ".";
@@ -77,7 +75,6 @@ const char dotdir[] = ".";
 /*
  * scopy - #defined in mystring.h
  */
-
 
 #if 0
 /*
@@ -98,7 +95,6 @@ scopyn(const char *from, char *to, int size)
 }
 #endif
 
-
 /*
  * prefix -- see if pfx is a prefix of string.
  */
@@ -106,16 +102,17 @@ scopyn(const char *from, char *to, int size)
 char *
 prefix(const char *string, const char *pfx)
 {
-	while (*pfx) {
-		if (*pfx++ != *string++)
-			return 0;
-	}
-	return (char *) string;
+    while (*pfx)
+    {
+        if (*pfx++ != *string++)
+            return 0;
+    }
+    return (char *)string;
 }
 
 void badnum(const char *s)
 {
-	sh_error(illnum, s);
+    sh_error(illnum, s);
 }
 
 /*
@@ -123,31 +120,31 @@ void badnum(const char *s)
  */
 intmax_t atomax(const char *s, int base)
 {
-	char *p;
-	intmax_t r;
+    char *p;
+    intmax_t r;
 
-	errno = 0;
-	r = strtoimax(s, &p, base);
+    errno = 0;
+    r = strtoimax(s, &p, base);
 
-	/*
-	 * Disallow completely blank strings in non-arithmetic (base != 0)
-	 * contexts.
-	 */
-	if (p == s && base)
-		badnum(s);
+    /*
+     * Disallow completely blank strings in non-arithmetic (base != 0)
+     * contexts.
+     */
+    if (p == s && base)
+        badnum(s);
 
-	while (isspace((unsigned char)*p))
-	      p++;
+    while (isspace((unsigned char)*p))
+        p++;
 
-	if (*p)
-		badnum(s);
+    if (*p)
+        badnum(s);
 
-	return r;
+    return r;
 }
 
 intmax_t atomax10(const char *s)
 {
-	return atomax(s, 10);
+    return atomax(s, 10);
 }
 
 /*
@@ -155,33 +152,29 @@ intmax_t atomax10(const char *s)
  * failure.
  */
 
-int
-number(const char *s)
+int number(const char *s)
 {
-	intmax_t n = atomax10(s);
+    intmax_t n = atomax10(s);
 
-	if (n < 0 || n > INT_MAX)
-		badnum(s);
+    if (n < 0 || n > INT_MAX)
+        badnum(s);
 
-	return n;
+    return n;
 }
-
-
 
 /*
  * Check for a valid number.  This should be elsewhere.
  */
 
-int
-is_number(const char *p)
+int is_number(const char *p)
 {
-	do {
-		if (! is_digit(*p))
-			return 0;
-	} while (*++p != '\0');
-	return 1;
+    do
+    {
+        if (!is_digit(*p))
+            return 0;
+    } while (*++p != '\0');
+    return 1;
 }
-
 
 /*
  * Produce a possibly single quoted string suitable as input to the shell.
@@ -189,43 +182,45 @@ is_number(const char *p)
  */
 
 char *
-single_quote(const char *s) {
-	char *p;
+single_quote(const char *s)
+{
+    char *p;
 
-	STARTSTACKSTR(p);
+    STARTSTACKSTR(p);
 
-	do {
-		char *q;
-		size_t len;
+    do
+    {
+        char *q;
+        size_t len;
 
-		len = strchrnul(s, '\'') - s;
+        len = strchrnul(s, '\'') - s;
 
-		q = p = makestrspace(len + 3, p);
+        q = p = makestrspace(len + 3, p);
 
-		*q++ = '\'';
-		q = mempcpy(q, s, len);
-		*q++ = '\'';
-		s += len;
+        *q++ = '\'';
+        q = mempcpy(q, s, len);
+        *q++ = '\'';
+        s += len;
 
-		STADJUST(q - p, p);
+        STADJUST(q - p, p);
 
-		len = strspn(s, "'");
-		if (!len)
-			break;
+        len = strspn(s, "'");
+        if (!len)
+            break;
 
-		q = p = makestrspace(len + 3, p);
+        q = p = makestrspace(len + 3, p);
 
-		*q++ = '"';
-		q = mempcpy(q, s, len);
-		*q++ = '"';
-		s += len;
+        *q++ = '"';
+        q = mempcpy(q, s, len);
+        *q++ = '"';
+        s += len;
 
-		STADJUST(q - p, p);
-	} while (*s);
+        STADJUST(q - p, p);
+    } while (*s);
 
-	USTPUTC(0, p);
+    USTPUTC(0, p);
 
-	return stackblock();
+    return stackblock();
 }
 
 /*
@@ -235,17 +230,16 @@ single_quote(const char *s) {
 char *
 sstrdup(const char *p)
 {
-	size_t len = strlen(p) + 1;
-	return memcpy(stalloc(len), p, len);
+    size_t len = strlen(p) + 1;
+    return memcpy(stalloc(len), p, len);
 }
 
 /*
  * Wrapper around strcmp for qsort/bsearch/...
  */
-int
-pstrcmp(const void *a, const void *b)
+int pstrcmp(const void *a, const void *b)
 {
-	return strcmp(*(const char *const *) a, *(const char *const *) b);
+    return strcmp(*(const char *const *)a, *(const char *const *)b);
 }
 
 /*
@@ -254,5 +248,5 @@ pstrcmp(const void *a, const void *b)
 const char *const *
 findstring(const char *s, const char *const *array, size_t nmemb)
 {
-	return bsearch(&s, array, nmemb, sizeof(const char *), pstrcmp);
+    return bsearch(&s, array, nmemb, sizeof(const char *), pstrcmp);
 }

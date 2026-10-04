@@ -53,5 +53,5 @@ void sigblockall(sigset_t *oldmask);
 
 static inline int have_traps(void)
 {
-	return trapcnt;
+    return trapcnt;
 }

@@ -38,15 +38,15 @@
 #include <string.h>
 
 #ifdef HAVE_FNMATCH
-#define FNMATCH_IS_ENABLED 1
-#ifdef HAVE_GLOB
-#define GLOB_IS_ENABLED 1
+#    define FNMATCH_IS_ENABLED 1
+#    ifdef HAVE_GLOB
+#        define GLOB_IS_ENABLED 1
+#    else
+#        define GLOB_IS_ENABLED 0
+#    endif
 #else
-#define GLOB_IS_ENABLED 0
-#endif
-#else
-#define FNMATCH_IS_ENABLED 0
-#define GLOB_IS_ENABLED 0
+#    define FNMATCH_IS_ENABLED 0
+#    define GLOB_IS_ENABLED 0
 #endif
 
 extern const char snlfmt[];
@@ -63,7 +63,7 @@ extern const char dotdir[];
 void scopyn(const char *, char *, int);
 #endif
 char *prefix(const char *, const char *);
-void badnum(const char *s) __attribute__ ((noreturn));
+void badnum(const char *s) __attribute__((noreturn));
 intmax_t atomax(const char *, int);
 intmax_t atomax10(const char *);
 int number(const char *);
@@ -73,5 +73,5 @@ char *sstrdup(const char *);
 int pstrcmp(const void *, const void *);
 const char *const *findstring(const char *, const char *const *, size_t);
 
-#define equal(s1, s2)	(strcmp(s1, s2) == 0)
-#define scopy(s1, s2)	((void)strcpy(s2, s1))
+#define equal(s1, s2) (strcmp(s1, s2) == 0)
+#define scopy(s1, s2) ((void)strcpy(s2, s1))

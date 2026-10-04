@@ -32,34 +32,33 @@
  * SUCH DAMAGE.
  */
 
+#include <fcntl.h>
 #include <locale.h>
-#include <stdio.h>
 #include <signal.h>
+#include <stdio.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include <fcntl.h>
 
-
-#include "shell.h"
-#include "main.h"
+#include "cd.h"
+#include "error.h"
+#include "eval.h"
+#include "exec.h"
+#include "expand.h"
+#include "init.h"
+#include "input.h"
+#include "jobs.h"
 #include "mail.h"
+#include "main.h"
+#include "memalloc.h"
+#include "mystring.h"
+#include "nodes.h"
 #include "options.h"
 #include "output.h"
 #include "parser.h"
-#include "nodes.h"
-#include "expand.h"
-#include "eval.h"
-#include "jobs.h"
-#include "input.h"
+#include "shell.h"
+#include "show.h"
 #include "trap.h"
 #include "var.h"
-#include "show.h"
-#include "memalloc.h"
-#include "error.h"
-#include "init.h"
-#include "mystring.h"
-#include "exec.h"
-#include "cd.h"
 
 #define PROFILE 0
 
@@ -88,112 +87,116 @@ int main(int, char **);
  * is used to figure out how far we had gotten.
  */
 
-int
-main(int argc, char **argv)
+int main(int argc, char **argv)
 {
-	char *shinit;
-	volatile int state;
-	struct stackmark smark;
-	int login;
+    char *shinit;
+    volatile int state;
+    struct stackmark smark;
+    int login;
 
 #ifdef __GLIBC__
-	dash_errno = __errno_location();
+    dash_errno = __errno_location();
 #endif
 
 #if PROFILE
-	monitor(4, etext, profile_buf, sizeof profile_buf, 50);
+    monitor(4, etext, profile_buf, sizeof profile_buf, 50);
 #endif
 
-	setlocale(LC_ALL, "");
+    setlocale(LC_ALL, "");
 
-	state = 0;
-	if (unlikely(setjmp(main_handler.loc))) {
-		int e;
-		int s;
+    state = 0;
+    if (unlikely(setjmp(main_handler.loc)))
+    {
+        int e;
+        int s;
 
-		exitreset();
+        exitreset();
 
-		e = exception;
+        e = exception;
 
-		s = state;
-		if (e == EXEND || e == EXEXIT || s == 0 || iflag == 0 || shlvl)
-			goto exit;
+        s = state;
+        if (e == EXEND || e == EXEXIT || s == 0 || iflag == 0 || shlvl)
+            goto exit;
 
-		reset();
+        reset();
 
-		if (e == EXINT
+        if (e == EXINT
 #if ATTY
-		 && (! attyset() || equal(termval(), "emacs"))
+            && (!attyset() || equal(termval(), "emacs"))
 #endif
-		 ) {
-			out2c('\n');
+        )
+        {
+            out2c('\n');
 #ifdef FLUSHERR
-			flushout(out2);
+            flushout(out2);
 #endif
-		}
-		popstackmark(&smark);
-		FORCEINTON;				/* enable interrupts */
-		if (s == 1)
-			goto state1;
-		else if (s == 2)
-			goto state2;
-		else if (s == 3)
-			goto state3;
-		else
-			goto state4;
-	}
-	handler = &main_handler;
+        }
+        popstackmark(&smark);
+        FORCEINTON; /* enable interrupts */
+        if (s == 1)
+            goto state1;
+        else if (s == 2)
+            goto state2;
+        else if (s == 3)
+            goto state3;
+        else
+            goto state4;
+    }
+    handler = &main_handler;
 #ifdef DEBUG
-	opentrace();
-	trputs("Shell args:  ");  trargs(argv);
+    opentrace();
+    trputs("Shell args:  ");
+    trargs(argv);
 #endif
-	mypid = rootpid = getpid();
-	init();
-	setstackmark(&smark);
-	login = procargs(argv);
-	if (login) {
-		state = 1;
-		read_profile("/etc/profile");
-state1:
-		state = 2;
-		read_profile("$HOME/.profile");
-	}
+    mypid = rootpid = getpid();
+    init();
+    setstackmark(&smark);
+    login = procargs(argv);
+    if (login)
+    {
+        state = 1;
+        read_profile("/etc/profile");
+    state1:
+        state = 2;
+        read_profile("$HOME/.profile");
+    }
 state2:
-	state = 3;
-	if (
+    state = 3;
+    if (
 #ifndef linux
-		getuid() == geteuid() && getgid() == getegid() &&
+        getuid() == geteuid() && getgid() == getegid() &&
 #endif
-		iflag
-	) {
-		if ((shinit = lookupvar("ENV")) != NULL && *shinit != '\0') {
-			read_profile(shinit);
-		}
-	}
-	popstackmark(&smark);
+        iflag)
+    {
+        if ((shinit = lookupvar("ENV")) != NULL && *shinit != '\0')
+        {
+            read_profile(shinit);
+        }
+    }
+    popstackmark(&smark);
 state3:
-	state = 4;
-	if (minusc)
-		evalstring(minusc, sflag ? 0 : EV_EXIT);
+    state = 4;
+    if (minusc)
+        evalstring(minusc, sflag ? 0 : EV_EXIT);
 
-	if (sflag || minusc == NULL) {
-state4:	/* XXX ??? - why isn't this before the "if" statement */
-		cmdloop(1);
-	}
+    if (sflag || minusc == NULL)
+    {
+    state4: /* XXX ??? - why isn't this before the "if" statement */
+        cmdloop(1);
+    }
 exit:
 #if PROFILE
-	monitor(0);
+    monitor(0);
 #endif
 #if GPROF
-	{
-		extern void _mcleanup(void);
-		_mcleanup();
-	}
+    {
+        extern void _mcleanup(void);
+        _mcleanup();
+    }
 #endif
-	exitshell();
-	/* NOTREACHED */
+    exitshell();
+    /* NOTREACHED */
 }
-
 
 /*
  * Read and execute commands.  "Top" is nonzero for the top level command
@@ -203,64 +206,71 @@ exit:
 static int
 cmdloop(int top)
 {
-	union node *n;
-	struct stackmark smark;
-	int inter;
-	int status = 0;
-	int numeof = 0;
+    union node *n;
+    struct stackmark smark;
+    int inter;
+    int status = 0;
+    int numeof = 0;
 
-	TRACE(("cmdloop(%d) called\n", top));
-	for (;;) {
-		int skip;
+    TRACE(("cmdloop(%d) called\n", top));
+    for (;;)
+    {
+        int skip;
 
-		setstackmark(&smark);
-		if (jobctl)
-			showjobs(out2, SHOW_CHANGED);
-		inter = 0;
-		if (iflag && top) {
-			inter++;
-			chkmail();
-		}
-		n = parsecmd(inter);
-		/* showtree(n); DEBUG */
-		if (n == NEOF) {
-			if (!top || numeof >= 50)
-				break;
-			if (!stoppedjobs()) {
-				if (!Iflag) {
-					if (iflag) {
-						out2c('\n');
+        setstackmark(&smark);
+        if (jobctl)
+            showjobs(out2, SHOW_CHANGED);
+        inter = 0;
+        if (iflag && top)
+        {
+            inter++;
+            chkmail();
+        }
+        n = parsecmd(inter);
+        /* showtree(n); DEBUG */
+        if (n == NEOF)
+        {
+            if (!top || numeof >= 50)
+                break;
+            if (!stoppedjobs())
+            {
+                if (!Iflag)
+                {
+                    if (iflag)
+                    {
+                        out2c('\n');
 #ifdef FLUSHERR
-						flushout(out2);
+                        flushout(out2);
 #endif
-					}
-					break;
-				}
-				out2str("\nUse \"exit\" to leave shell.\n");
-			}
-			numeof++;
-		} else {
-			int i;
+                    }
+                    break;
+                }
+                out2str("\nUse \"exit\" to leave shell.\n");
+            }
+            numeof++;
+        }
+        else
+        {
+            int i;
 
-			job_warning = (job_warning == 2) ? 1 : 0;
-			numeof = 0;
-			i = evaltree(n, 0);
-			if (n)
-				status = i;
-		}
-		popstackmark(&smark);
+            job_warning = (job_warning == 2) ? 1 : 0;
+            numeof = 0;
+            i = evaltree(n, 0);
+            if (n)
+                status = i;
+        }
+        popstackmark(&smark);
 
-		skip = evalskip;
-		if (skip) {
-			evalskip &= ~(SKIPFUNC | SKIPFUNCDEF);
-			break;
-		}
-	}
+        skip = evalskip;
+        if (skip)
+        {
+            evalskip &= ~(SKIPFUNC | SKIPFUNCDEF);
+            break;
+        }
+    }
 
-	return status;
+    return status;
 }
-
-
 
 /*
  * Read /etc/profile or .profile.  Return on error.
@@ -269,101 +279,96 @@ cmdloop(int top)
 STATIC void
 read_profile(const char *name)
 {
-	name = expandstr(name);
-	if (setinputfile(name, INPUT_PUSH_FILE | INPUT_NOFILE_OK) < 0)
-		return;
+    name = expandstr(name);
+    if (setinputfile(name, INPUT_PUSH_FILE | INPUT_NOFILE_OK) < 0)
+        return;
 
-	cmdloop(0);
-	popfile();
+    cmdloop(0);
+    popfile();
 }
-
-
 
 /*
  * Read a file containing shell functions.
  */
 
-void
-readcmdfile(char *name)
+void readcmdfile(char *name)
 {
-	setinputfile(name, INPUT_PUSH_FILE);
-	cmdloop(0);
-	popfile();
+    setinputfile(name, INPUT_PUSH_FILE);
+    cmdloop(0);
+    popfile();
 }
-
-
 
 /*
  * Take commands from a file.  To be compatible we should do a path
  * search for the file, which is necessary to find sub-commands.
  */
 
-
 STATIC char *
 find_dot_file(char *basename)
 {
-	char *fullname;
-	const char *path = pathval();
-	struct stat64 statb;
-	int len;
+    char *fullname;
+    const char *path = pathval();
+    struct stat64 statb;
+    int len;
 
-	/* don't try this for absolute or relative paths */
-	if (strchr(basename, '/'))
-		return basename;
+    /* don't try this for absolute or relative paths */
+    if (strchr(basename, '/'))
+        return basename;
 
-	while ((len = padvance(&path, basename)) >= 0) {
-		fullname = stackblock();
-		if ((!pathopt || *pathopt == 'f') &&
-		    !stat64(fullname, &statb) && S_ISREG(statb.st_mode)) {
-			/* This will be freed by the caller. */
-			return stalloc(len);
-		}
-	}
+    while ((len = padvance(&path, basename)) >= 0)
+    {
+        fullname = stackblock();
+        if ((!pathopt || *pathopt == 'f') &&
+            !stat64(fullname, &statb) && S_ISREG(statb.st_mode))
+        {
+            /* This will be freed by the caller. */
+            return stalloc(len);
+        }
+    }
 
-	/* not found in the PATH */
-	sh_error("%s: not found", basename);
-	/* NOTREACHED */
+    /* not found in the PATH */
+    sh_error("%s: not found", basename);
+    /* NOTREACHED */
 }
 
-int
-dotcmd(int argc, char **argv)
+int dotcmd(int argc, char **argv)
 {
-	int status = 0;
+    int status = 0;
 
-	nextopt(nullstr);
-	argv = argptr;
+    nextopt(nullstr);
+    argv = argptr;
 
-	if (*argv) {
-		char *fullname;
+    if (*argv)
+    {
+        char *fullname;
 
-		fullname = find_dot_file(*argv);
-		setinputfile(fullname, INPUT_PUSH_FILE);
-		commandname = fullname;
-		status = cmdloop(0);
-		popfile();
-	}
+        fullname = find_dot_file(*argv);
+        setinputfile(fullname, INPUT_PUSH_FILE);
+        commandname = fullname;
+        status = cmdloop(0);
+        popfile();
+    }
 
-	return status;
+    return status;
 }
 
-
-int
-exitcmd(int argc, char **argv)
+int exitcmd(int argc, char **argv)
 {
-	if (stoppedjobs())
-		return 0;
+    if (stoppedjobs())
+        return 0;
 
-	if (argc > 1)
-		savestatus = number(argv[1]);
+    if (argc > 1)
+        savestatus = number(argv[1]);
 
-	exraise(EXEXIT);
-	/* NOTREACHED */
+    exraise(EXEXIT);
+    /* NOTREACHED */
 }
 
 #ifdef mkinit
 INCLUDE "error.h"
 
-FORKRESET {
-	handler = &main_handler;
+    FORKRESET
+{
+    handler = &main_handler;
 }
 #endif

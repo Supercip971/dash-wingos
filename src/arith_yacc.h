@@ -79,9 +79,10 @@
 #define ARITH_QMARK 37
 #define ARITH_COLON 38
 
-union yystype {
-	intmax_t val;
-	char *name;
+union yystype
+{
+    intmax_t val;
+    char *name;
 };
 
 extern union yystype yylval;
